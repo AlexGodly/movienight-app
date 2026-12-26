@@ -1,6 +1,6 @@
-The first Movie Night app for **Android** and **iPhone** — the whole website, native, with the same accounts and cloud.
+Matches **website v23**. The first Movie Night app for **Android** and **iPhone** — the whole website, native, with the same accounts and cloud.
 
-**Download:** Android → `MovieNight-1.0.0-Android.apk` (or the one for your phone type, usually `arm64-v8a`). iPhone → `MovieNight-1.0.0-iOS-unsigned.ipa`, install it with AltStore or Sideloadly.
+**Download:** Android → `MovieNight-1.0.0.23-Android.apk` (or the one for your phone type, usually `arm64-v8a`). iPhone → `MovieNight-1.0.0.23-iOS-unsigned.ipa`, install it with AltStore or Sideloadly.
 
 - **Wheel and Reel** spins at your screen's full refresh rate, with ticks, vibration and confetti; re-roll, watch, copy the invite
 - **The list**: movies, collections and the wheel & queue, with search, sort & filters, list/grid and batch actions; drag to reorder the queue (admins)

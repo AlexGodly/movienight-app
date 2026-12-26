@@ -2,7 +2,7 @@
 """Every release carries one version everywhere and its own release notes.
 
 Checks pubspec.yaml (MAJOR.FEATURE.FIX+BUILD), kAppVersionLabel in
-lib/src/config.dart and the release workflow.
+lib/src/config.dart (MAJOR.FEATURE.FIX.WEBSITE) and the release workflow.
 """
 import pathlib
 import re
@@ -17,12 +17,15 @@ def read(p):
 
 def main():
     errors = []
-    label = re.search(r"kAppVersionLabel = '(\d+)\.(\d+)\.(\d+)'", read("lib/src/config.dart"))
+    label = re.search(r"kAppVersionLabel = '(\d+)\.(\d+)\.(\d+)\.(\d+)'", read("lib/src/config.dart"))
+    website = re.search(r"kWebsiteVersion = (\d+);", read("lib/src/config.dart"))
     pub = re.search(r"^version: (\d+)\.(\d+)\.(\d+)\+(\d+)\s*$", read("pubspec.yaml"), re.M)
-    if not label or not pub:
+    if not label or not pub or not website:
         sys.exit("version not found in config.dart / pubspec.yaml")
     full = ".".join(label.groups())
-    if label.groups() != pub.groups()[:3]:
+    if label.group(4) != website.group(1):
+        errors.append(f"kWebsiteVersion {website.group(1)} does not match the label's website number {label.group(4)}")
+    if label.groups()[:3] != pub.groups()[:3]:
         errors.append(f"pubspec version {'.'.join(pub.groups()[:3])} does not match {full}")
     wf = read(".github/workflows/release.yml")
     tag = f"movienight-app-v{full}"

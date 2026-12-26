@@ -152,8 +152,6 @@ def ios_plist(text):
         text, n = re.subn(rf"(<key>{key}</key>\s*<string>)[^<]*(</string>)", rf"\g<1>{NAME}\g<2>", text, count=1)
         if n != 1:
             sys.exit(f"Info.plist has no {key}")
-    label = app_label()
-    text = re.sub(r"(<key>CFBundleShortVersionString</key>\s*<string>)[^<]*(</string>)", rf"\g<1>{label}\g<2>", text, count=1)
     if "UIBackgroundModes" not in text:
         text = text.replace("</dict>\n</plist>", "\t<key>UIBackgroundModes</key>\n\t<array>\n\t\t<string>fetch</string>\n\t</array>\n</dict>\n</plist>", 1)
     return text

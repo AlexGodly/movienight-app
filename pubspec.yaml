@@ -3,7 +3,7 @@ description: Movie Night by Alex Godly — spin the wheel, watch, rate and crown
 publish_to: none
 
 # MAJOR.FEATURE.FIX+BUILD. The label shown in the app lives in lib/src/config.dart.
-version: 1.0.0+1
+version: 1.0.0+2
 
 environment:
   sdk: '>=3.5.0 <4.0.0'

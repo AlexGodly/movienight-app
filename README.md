@@ -19,6 +19,9 @@ python tool/prepare_platforms.py
 flutter run
 ```
 
+## Versions
+`MAJOR.FEATURE.FIX.WEBSITE` — the last number is the website version the app matches (1.0.0.23 = website v23). Stores only take three numbers, so `pubspec.yaml` has `MAJOR.FEATURE.FIX+BUILD`, where BUILD goes up by one every release so each one installs over the last.
+
 ## Releases
 Pushing to `main` builds Android and iPhone and publishes a GitHub release. Each release bumps the version in `pubspec.yaml`, `lib/src/config.dart` and `.github/workflows/release.yml`, and adds `docs/releases/movienight-app-v<version>.md`.
 

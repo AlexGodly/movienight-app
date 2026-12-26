@@ -1,0 +1,172 @@
+name: Build Movie Night (Flutter)
+
+# Reusable: tests, then the Android and iPhone builds in parallel.
+# Called by ci.yml (branches / pull requests) and release.yml (main).
+on:
+  workflow_call:
+    inputs:
+      app_version:
+        description: Version label used in file names, e.g. 1.0.0
+        required: true
+        type: string
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        description: Permanent Movie Night Android signing key (base64 .jks). Optional.
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        description: Password of that key store and key. Optional.
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Analyze and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: flutter --version
+      - run: flutter pub get
+      - name: Static analysis
+        run: |
+          set +e
+          flutter analyze --no-fatal-infos > analyze.log 2>&1
+          code=$?
+          cat analyze.log
+          python tool/ci_annotate.py analyze analyze.log
+          exit $code
+      - name: Tests
+        if: success() || failure()
+        run: |
+          set +e
+          flutter test --reporter expanded > test.log 2>&1
+          code=$?
+          cat test.log
+          [ $code -eq 0 ] || python tool/ci_annotate.py test test.log
+          exit $code
+      - name: Release contract
+        run: python tool/release_guard.py
+
+  android:
+    name: Android APK
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Generate and brand the Android project
+        run: |
+          flutter create --platforms=android --org com.alexgodly --project-name movienight .
+          git ls-files --error-unmatch test/widget_test.dart >/dev/null 2>&1 || rm -f test/widget_test.dart
+          python -m pip install pillow
+          python tool/prepare_platforms.py android
+      - name: Use the permanent signing key (when the repository has it)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > android/app/movienight-release.jks
+            printf 'storeFile=movienight-release.jks\nstorePassword=%s\nkeyAlias=movienight\nkeyPassword=%s\n' "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > android/key.properties
+            echo "Signing with the permanent Movie Night key"
+          else
+            echo "::warning title=Android signing::ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD are not set; this APK uses a temporary key and will not install over earlier builds."
+          fi
+      - name: Build release APK
+        run: |
+          set +e
+          flutter build apk --release > build.log 2>&1
+          code=$?
+          cat build.log
+          [ $code -eq 0 ] || python tool/ci_annotate.py build build.log
+          [ $code -eq 0 ] || exit $code
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/MovieNight-${{ inputs.app_version }}-Android.apk"
+      - name: Build per-ABI APKs
+        run: |
+          set +e
+          flutter build apk --release --split-per-abi > build-abi.log 2>&1
+          code=$?
+          cat build-abi.log
+          [ $code -eq 0 ] || python tool/ci_annotate.py build build-abi.log
+          exit $code
+      - name: Stage APKs
+        run: |
+          v="${{ inputs.app_version }}"
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            cp "build/app/outputs/flutter-apk/app-${abi}-release.apk" "dist/MovieNight-${v}-Android-${abi}.apk"
+          done
+          ls -la dist
+          aapt2="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2"
+          name=$("$aapt2" dump badging "dist/MovieNight-${v}-Android.apk" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -1)
+          [ "$name" = "$v" ] || { echo "::error::APK versionName is '$name', expected $v"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: dist/*
+          if-no-files-found: error
+
+  ios:
+    name: iPhone app (unsigned)
+    needs: test
+    # The arm64 macOS pool is often busy; the Intel pool is separate.
+    runs-on: macos-15-intel
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use the newest Xcode on the runner
+        run: |
+          x=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)
+          sudo xcode-select -s "$x/Contents/Developer"
+          xcodebuild -version
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate and brand the iOS project
+        run: |
+          flutter create --platforms=ios --org com.alexgodly --project-name movienight .
+          git ls-files --error-unmatch test/widget_test.dart >/dev/null 2>&1 || rm -f test/widget_test.dart
+          python3 -m pip install --break-system-packages pillow || python3 -m pip install pillow
+          python3 tool/prepare_platforms.py ios
+      - name: Build (no code signing)
+        run: |
+          set +e
+          flutter build ios --release --no-codesign > build.log 2>&1
+          code=$?
+          cat build.log
+          [ $code -eq 0 ] || python3 tool/ci_annotate.py build build.log
+          exit $code
+      - name: Package IPA
+        run: |
+          APP=build/ios/iphoneos/Runner.app
+          test -d "$APP"
+          mkdir -p dist ipa/Payload
+          cp -R "$APP" ipa/Payload/
+          (cd ipa && zip -qry "../dist/MovieNight-${{ inputs.app_version }}-iOS-unsigned.ipa" Payload)
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios
+          path: dist/*
+          if-no-files-found: error

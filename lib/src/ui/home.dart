@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 
 import '../config.dart';
 import '../icons.dart';
-import '../store.dart';
 import '../theme.dart';
 import '../updater.dart';
 import 'board_screen.dart';

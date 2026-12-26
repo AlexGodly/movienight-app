@@ -108,7 +108,7 @@ Future<void> checkSpinsInBackground() async {
   final fresh = spins.where((l) => (l['id'] as num).toInt() > seen && l['user_id'] != me).toList().reversed.take(3);
   await Notify.i.init();
   for (final l in fresh) {
-    final m = l['ref'] == null ? null : items['${l['ref']}'] as Map?;
+    final m = l['ref'] == null ? null : items['${l['ref']}'];
     final invites = m?['invites'] is Map ? (m!['invites'] as Map).keys.map((k) => '$k').toSet() : <String>{};
     if (m != null && m['notify'] == true && m['recommended_by'] != null) invites.add('${m['recommended_by']}');
     final invited = invites.contains(me);

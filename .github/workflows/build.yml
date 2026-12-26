@@ -90,7 +90,7 @@ jobs:
             printf 'storeFile=movienight-release.jks\nstorePassword=%s\nkeyAlias=movienight\nkeyPassword=%s\n' "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > android/key.properties
             echo "Signing with the permanent Movie Night key"
           else
-            echo "::warning title=Android signing::ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD are not set; this APK uses a temporary key and will not install over earlier builds."
+            echo "::warning title=Android signing::Missing repository secret(s):$([ -z "$KEYSTORE_B64" ] && echo ' ANDROID_KEYSTORE_BASE64')$([ -z "$KEYSTORE_PASSWORD" ] && echo ' ANDROID_KEYSTORE_PASSWORD'). This APK uses a temporary key and will not install over earlier builds."
           fi
       - name: Build release APK
         run: |
